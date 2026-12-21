@@ -12,6 +12,7 @@
 //  - Webhook luôn trả 200 (Zalo chỉ cần vậy để chấp nhận URL); chữ ký chỉ quyết định có XỬ LÝ hay không.
 //  - Mọi nhánh bỏ qua đều ghi log — không để "im lặng bỏ qua" che lỗi.
 import fs from "fs";
+import { verifyGhlSignature } from "./webhook-signature.mjs";
 import crypto from "crypto";
 import { platformQuery } from "./db.mjs";
 import { encryptCredential, decryptCredential } from "./credential-crypto.mjs";
@@ -527,13 +528,9 @@ async function processEvent(locationId, payload) {
 }
 
 // --- Chiều GHL -> Zalo (webhook Delivery URL của Conversation Provider) ----------------------------------------
-const GHL_ED25519_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAi2HR1srL4o18O8BRa7gVJY7G7bupbN3H9AwJrHCDiOg=
------END PUBLIC KEY-----`;
+// Chữ ký Ed25519 của HighLevel — dùng chung webhook-signature.mjs (chấp nhận cả khoá cũ lẫn khoá mới, xoay 2026-12-21).
 export function validGhlSignature(rawBody, signatureHeader) {
-  if (!signatureHeader) return false;
-  try { return crypto.verify(null, Buffer.from(rawBody, "utf8"), GHL_ED25519_PUBLIC_KEY, Buffer.from(signatureHeader, "base64")); }
-  catch { return false; }
+  return verifyGhlSignature(rawBody, signatureHeader);
 }
 
 async function zaloSendCs(locationId, uid, { text, imageUrl }) {
